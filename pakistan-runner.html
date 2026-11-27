@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pakistan Rail Runner</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%}
+body{background:#01411c;display:flex;justify-content:center;font-family:system-ui,sans-serif;user-select:none}
+canvas{width:100%;max-width:480px;height:100%;touch-action:none;display:block}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Pakistan Rail Runner game. Swipe or use arrow keys."></canvas>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+let W,H,hz,gy,lw;
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);hz=H*.32;gy=H*.84;lw=W*.29}
+addEventListener('resize',size);size();
+let best=0;try{best=+localStorage.getItem('best')||0}catch(e){}
+let state='start',lane,x,jt,st,objs,dist,coins,speed,next,run=0,bridge;
+function reset(){lane=x=0;jt=st=-1;objs=[];dist=coins=0;speed=17;next=35;bridge=60}
+reset();
+function act(a){
+  if(state!=='play'){reset();state='play';return}
+  if(a==='L')lane=Math.max(-1,lane-1);
+  if(a==='R')lane=Math.min(1,lane+1);
+  if(a==='U'&&jt<0){jt=0;st=-1}
+  if(a==='D'){st=0;jt=-1}
+}
+let sx,sy,used;
+c.onpointerdown=e=>{sx=e.clientX;sy=e.clientY;used=false;if(state!=='play'){act();used=true}};
+c.onpointermove=e=>{
+  if(used||sx==null||!e.pressure&&e.pointerType==='mouse')return;
+  const dx=e.clientX-sx,dy=e.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<28)return;
+  used=true;act(Math.abs(dx)>Math.abs(dy)?(dx<0?'L':'R'):(dy<0?'U':'D'));
+};
+addEventListener('keydown',e=>{const a={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D',' ':'U',Enter:'E'}[e.key];if(a){e.preventDefault();if(!e.repeat)act(a)}});
+
+const S=z=>9/(9+Math.max(z,-5));
+const P=(l,z,h=0)=>{const s=S(z);return[W/2+l*lw*s,hz+(gy-hz)*s-h*lw*s]};
+function poly(col,...p){g.fillStyle=col;g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.fill()}
+function box(col,x,y,w,h){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function dot(col,x,y,r){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function text(t,y,s,col='#fff'){g.font=`800 ${s}px system-ui`;g.textAlign='center';g.lineWidth=5;g.strokeStyle='#012b13';g.strokeText(t,W/2,y);g.fillStyle=col;g.fillText(t,W/2,y)}
+function flag(x,y,w){box('#ddd',x,y,2,w*1.6);box('#01411c',x+2,y,w,w*.65);box('#fff',x+2,y,w*.25,w*.65);dot('#fff',x+w*.65,y+w*.32,w*.18);dot('#01411c',x+w*.71,y+w*.27,w*.15)}
+
+function scenery(){
+  const sky=g.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#4fb3e8');sky.addColorStop(1,'#ffe3b0');box(sky,0,0,W,hz);
+  poly('#8195b5',[0,hz],[W*.14,hz*.55],[W*.3,hz*.8],[W*.52,hz*.45],[W*.75,hz*.78],[W*.9,hz*.58],[W,hz*.75],[W,hz]);
+  poly('#fff',[W*.46,hz*.55],[W*.52,hz*.45],[W*.58,hz*.54]);
+  // Minar-e-Pakistan
+  const m=W*.2;poly('#f4ead7',[m-18,hz],[m-6,hz-40],[m-4,hz-100],[m+4,hz-100],[m+6,hz-40],[m+18,hz]);
+  box('#d8c9a8',m-8,hz-80,16,4);dot('#e0b13a',m,hz-103,6);
+  // Badshahi-style mosque
+  const q=W*.76;box('#b4553a',q-48,hz-30,96,30);
+  [[-26,11],[0,18],[26,11]].forEach(([o,r])=>dot('#fff6e8',q+o,hz-30,r));
+  [-54,50].forEach(o=>{box('#b4553a',q+o,hz-66,6,66);dot('#fff6e8',q+o+3,hz-68,5)});
+  box('#c9a366',0,hz,W,H-hz);
+  poly('#6f6258',P(-1.7,150),P(1.7,150),P(1.7,-4),P(-1.7,-4));
+  for(let z=60-(dist%3);z>-3;z-=3)for(let l=-1;l<2;l++)poly('#4a3426',P(l-.38,z+.8),P(l+.38,z+.8),P(l+.38,z),P(l-.38,z));
+  for(let l=-1;l<2;l++)for(const r of[-.26,.26])poly('#d5d9dc',P(l+r-.012,150),P(l+r+.012,150),P(l+r+.025,-4),P(l+r-.025,-4));
+  for(let z=60-(dist%15);z>0;z-=15)for(const side of[-1,1]){
+    const[a,b]=P(side*2.1,z),s=S(z)*lw;
+    box('#6b4424',a-s*.06,b-s*.7,s*.12,s*.7);dot('#2f7d32',a,b-s*.85,s*.38);
+    flag(a-side*s*.5,b-s*1.1,s*.4);
+  }
+}
+function drawBridge(z){
+  const s=S(z)*lw,[a,y]=P(-1.9,z,2.5),[b]=P(1.9,z,2.5),[,f]=P(0,z);
+  box('#8e3b2b',a-s*.2,y,s*.35,f-y);box('#8e3b2b',b-s*.15,y,s*.35,f-y);
+  box('#a8492f',a-s*.3,y-s*.55,b-a+s*.6,s*.55);
+  for(let i=0;i<10;i++)box(i%2?'#f2b134':'#0b7a75',a+(b-a)*i/10,y-s*.15,(b-a)/10,s*.15);
+  g.fillStyle='#fff';g.font=`700 ${s*.25}px system-ui`;g.textAlign='center';g.fillText('پاکستان ریلوے',W/2,y-s*.22);
+}
+function drawObj(o){
+  const z=Math.max(o.z,-4),l=o.l,s=S(z)*lw;
+  if(o.t==='coin'){const[a,b]=P(l,z,.4);dot('#a66f00',a,b,s*.15);dot('#ffd23f',a,b,s*.11);return}
+  if(o.t==='train'){
+    const far=Math.max(o.z+o.len,-4),side=l<0?.4:-.4;
+    if(l)poly('#064d26',P(l+side,z),P(l+side,far),P(l+side,far,1.5),P(l+side,z,1.5));
+    poly('#d9d2b8',P(l-.4,z,1.5),P(l+.4,z,1.5),P(l+.4,far,1.5),P(l-.4,far,1.5));
+    const[a,b]=P(l-.4,z,1.5),w=s*.8,h=s*1.5;
+    box('#0b6b34',a,b,w,h);box('#f2b134',a,b+h*.55,w,h*.12);
+    box('#bfe6ff',a+w*.1,b+h*.15,w*.32,h*.27);box('#bfe6ff',a+w*.58,b+h*.15,w*.32,h*.27);
+    dot('#fff3a0',a+w*.2,b+h*.82,w*.08);dot('#fff3a0',a+w*.8,b+h*.82,w*.08);return;
+  }
+  const[a,b]=P(l-.4,z),w=s*.8;
+  if(o.t==='low'){ // truck-art cart
+    box('#c2185b',a,b-s*.42,w,s*.3);
+    for(let i=0;i<5;i++)dot(['#ffd23f','#00a8a8'][i%2],a+w*(i+.5)/5,b-s*.27,w*.07);
+    dot('#222',a+w*.2,b-s*.08,s*.09);dot('#222',a+w*.8,b-s*.08,s*.09);
+  }else{ // overhead sign: slide
+    box('#555',a,b-s*1.3,s*.07,s*1.3);box('#555',a+w-s*.07,b-s*1.3,s*.07,s*1.3);
+    box('#d32f2f',a,b-s*1.3,w,s*.72);
+    g.fillStyle='#fff';g.font=`800 ${s*.28}px system-ui`;g.textAlign='center';g.fillText('▼',a+w/2,b-s*.82);
+  }
+}
+function person(a,b,s,police,slide){
+  const k=Math.sin(run*14)*s*.1;
+  if(slide){box(police?'#222':'#e8e8e8',a-s*.3,b-s*.3,s*.6,s*.25);dot('#b97a50',a,b-s*.38,s*.15);return}
+  box(police?'#222':'#e8e8e8',a-s*.18,b-s*.4+k,s*.13,s*.4-k);box(police?'#222':'#e8e8e8',a+s*.05,b-s*.4-k,s*.13,s*.4+k);
+  box(police?'#222':'#f5f5f5',a-s*.23,b-s*.9,s*.46,s*.55);
+  box(police?'#c8b183':'#01673a',a-s*.2,b-s*.9,s*.4,s*.4);
+  box('#b97a50',a-s*.32,b-s*.86-k,s*.09,s*.4);box('#b97a50',a+s*.23,b-s*.86+k,s*.09,s*.4);
+  dot('#b97a50',a,b-s*1.04,s*.17);dot('#1c120c',a,b-s*1.08,s*.15);
+  if(police){box('#16233f',a-s*.2,b-s*1.28,s*.4,s*.13);dot('#ffd23f',a,b-s*1.22,s*.04)}
+}
+function update(dt){
+  run+=dt;dist+=speed*dt;speed=Math.min(32,speed+dt*.25);
+  x+=(lane-x)*Math.min(1,dt*14);
+  if(jt>=0&&(jt+=dt)>.75)jt=-1;
+  if(st>=0&&(st+=dt)>.7)st=-1;
+  next-=speed*dt;bridge-=speed*dt;if(bridge<-4)bridge=110;
+  if(next<=0){
+    const ls=[-1,0,1].sort(()=>Math.random()-.5),n=Math.random()<.5?1:2;
+    for(let i=0;i<n;i++){const t=['train','low','high'][Math.random()*3|0];objs.push({t,l:ls[i],z:70,len:t==='train'?8:0})}
+    for(let i=0;i<4;i++)objs.push({t:'coin',l:ls[2],z:70+i*2,len:0});
+    next=speed+11;
+  }
+  const h=jt<0?0:Math.sin(jt/.75*Math.PI);
+  for(const o of objs){
+    o.z-=speed*dt;
+    if(o.z<.6&&o.z+o.len>-.6&&Math.abs(o.l-x)<.55){
+      if(o.t==='coin'){if(!o.got){o.got=true;coins++}}
+      else if(o.t==='train'||o.t==='low'&&h<.35||o.t==='high'&&st<0){
+        state='over';best=Math.max(best,Math.floor(dist)+coins*10);
+        try{localStorage.setItem('best',best)}catch(e){}
+      }
+    }
+  }
+  objs=objs.filter(o=>!o.got&&o.z+o.len>-5);
+}
+let last=0;
+function frame(t){
+  const dt=Math.min(.033,(t-last)/1000);last=t;
+  if(state==='play')update(dt);
+  scenery();
+  const list=objs.concat({t:'bridge',z:bridge,len:0}).sort((a,b)=>b.z-a.z);
+  const draw=o=>o.t==='bridge'?o.z>-2&&o.z<90&&drawBridge(o.z):drawObj(o);
+  list.filter(o=>o.z>=0).forEach(draw);
+  const h=jt<0?0:Math.sin(jt/.75*Math.PI),[a,b]=P(x,0);
+  g.fillStyle='#0004';g.beginPath();g.ellipse(a,b,lw*.25,lw*.07,0,0,7);g.fill();
+  person(a,b-h*lw*.8,lw*.75,false,st>=0);
+  list.filter(o=>o.z<0).forEach(draw);
+  if(state!=='play'||dist<45){const[p,q]=P(state==='over'?x+.45:x-.4,-1.2);person(p,state==='over'?b+25:q+dist*3,lw*.85,true)}
+  const score=Math.floor(dist)+coins*10;
+  text(`Score ${score}   🪙 ${coins}`,32,20);
+  if(state!=='play'){
+    box('#012b13bb',16,H*.36,W-32,H*.28);
+    text(state==='start'?'Pakistan Rail Runner':'Police caught you!',H*.43,Math.min(30,W*.075),'#ffd23f');
+    text('Swipe ← → move, ↑ jump, ↓ slide',H*.5,Math.min(17,W*.044));
+    text('Best: '+best,H*.55,18);
+    text(state==='start'?'Tap to run':'Tap to play again',H*.61,22);
+  }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange',()=>last=performance.now());
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
