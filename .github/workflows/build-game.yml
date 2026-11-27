@@ -16,6 +16,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets app/src/main/java/com/example/pkrunner
           cp pakistan-runner.html app/src/main/assets/
+          mkdir -p app/src/main/res/drawable && cp icon.png app/src/main/res/drawable/
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -37,7 +38,7 @@ jobs:
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="Pak Runner" android:theme="@android:style/Theme.DeviceDefault.DayNight">
+              <application android:label="Pak Runner" android:icon="@drawable/icon" android:theme="@android:style/Theme.DeviceDefault.DayNight">
                   <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
